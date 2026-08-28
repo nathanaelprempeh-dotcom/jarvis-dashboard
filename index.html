@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. OS — Command Interface</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #030712;
+  --navy: #071125;
+  --cyan: #22d3ee;
+  --cyan-bright: #67e8f9;
+  --blue: #3b82f6;
+  --red: #ff3b5c;
+  --amber: #fbbf24;
+  --glass: rgba(7,14,30,.62);
+  --border: rgba(56,189,248,.16);
+  --txt: rgba(186,230,253,.85);
+  --dim: rgba(148,197,235,.45);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 40%, #0a1a38 0%, transparent 60%),
+    radial-gradient(80% 60% at 85% 90%, rgba(30,58,138,.25), transparent 60%),
+    var(--bg);
+  color: var(--txt);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  -webkit-user-select: none;
+  user-select: none;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+/* ---------- ambient ---------- */
+#stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#fx { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.star { position: absolute; background: #9cd8ff; border-radius: 50%; animation: twinkle 3s ease-in-out infinite; }
+@keyframes twinkle { 0%,100% { opacity: .08; } 50% { opacity: .7; } }
+.scanline {
+  position: fixed; left: 0; right: 0; height: 12vh;
+  background: linear-gradient(180deg, transparent, rgba(34,211,238,.05), transparent);
+  animation: scan 9s linear infinite;
+  pointer-events: none; z-index: 50;
+}
+@keyframes scan { 0% { top: -15%; } 100% { top: 112%; } }
+#cursorGlow {
+  position: fixed; width: 34vmin; height: 34vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34,211,238,.07), transparent 60%);
+  pointer-events: none; z-index: 49;
+  transform: translate(-50%,-50%);
+  mix-blend-mode: screen;
+}
+.vignette { position: fixed; inset: 0; pointer-events: none; z-index: 48;
+  background: radial-gradient(120% 100% at 50% 45%, transparent 60%, rgba(0,0,0,.55)); }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: relative; z-index: 10;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(8,15,30,.8), rgba(8,15,30,.3));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+.topbar .cluster { display: flex; align-items: center; gap: 18px; }
+.led { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.led.g { background: #34d399; box-shadow: 0 0 8px #34d399; animation: blink 2.4s infinite; }
+.led.c { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: blink 1.6s infinite; }
+.led.r { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink .9s infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.topbar b { color: #e0f2fe; font-weight: 500; }
+.topbar .warn { color: var(--red); border: 1px solid rgba(255,59,92,.4); padding: 2px 8px; border-radius: 3px; background: rgba(255,59,92,.08); }
+.topbar .mid { color: var(--dim); }
+.topbar .mid b { color: var(--cyan-bright); font-size: 12px; letter-spacing: 3px; }
+
+/* ---------- main grid ---------- */
+main {
+  position: relative; z-index: 10;
+  display: grid;
+  grid-template-columns: 290px 1fr 310px;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 0;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+/* ---------- panels ---------- */
+.panel {
+  position: relative;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 10px 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.panel::before, .panel::after {
+  content: '';
+  position: absolute;
+  width: 10px; height: 10px;
+  border-color: rgba(103,232,249,.7);
+  border-style: solid;
+}
+.panel::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+.panel::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+.panel h3 {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 2.5px;
+  color: var(--cyan-bright);
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 9px;
+}
+.panel h3 .st { color: var(--dim); letter-spacing: 1px; font-size: 8px; }
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5px;
+  letter-spacing: .5px;
+  color: var(--dim);
+}
+.row b { color: #e0f2fe; font-weight: 500; }
+.row .ok { color: #34d399; }
+.row .wr { color: var(--amber); }
+.row .er { color: var(--red); }
+.bar {
+  flex: 1;
+  height: 3px;
+  margin: 0 10px;
+  background: rgba(56,189,248,.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  box-shadow: 0 0 8px rgba(34,211,238,.6);
+  border-radius: 2px;
+  transition: width .8s ease;
+}
+.bar.red i { background: linear-gradient(90deg, #7f1d1d, var(--red)); box-shadow: 0 0 8px rgba(255,59,92,.6); }
+.mini {
+  font-size: 8px;
+  color: var(--dim);
+  letter-spacing: 1px;
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+}/* ---------- center globe ---------- */
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  position: relative;
+  min-height: 0;
+}
+.globe-wrap {
+  position: relative;
+  width: min(50vh, 42vw);
+  height: min(50vh, 42vw);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: filter .3s;
+}
+/* pure-CSS fallback ring: ALWAYS visible even if canvas fails */
+.css-ring {
+  position: absolute;
+  width: 81.6%; height: 81.6%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(103,232,249,.55);
+  box-shadow: 0 0 24px rgba(34,211,238,.35), inset 0 0 24px rgba(34,211,238,.18);
+  pointer-events: none;
+}
+.css-ring::before, .css-ring::after {
+  content: '';
+  position: absolute;
+  background: rgba(103,232,249,.35);
+}
+.css-ring::before { left: 50%; top: -6px; bottom: -6px; width: 1px; }
+.css-ring::after { top: 50%; left: -6px; right: -6px; height: 1px; }
+.globe-wrap:hover { filter: drop-shadow(0 0 20px rgba(34,211,238,.3)); }
+.globe-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glow {
+  position: absolute;
+  width: 70%; height: 70%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34,211,238,.28), transparent 65%);
+  filter: blur(20px);
+}
+/* ---------- JARVIS dialogue ---------- */
+.jarvis {
+  width: 100%;
+  max-width: 660px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--cyan);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 10px 14px 12px;
+}
+.j-head { display: flex; align-items: center; gap: 8px; font-size: 9px; letter-spacing: 2px; margin-bottom: 7px; }
+.j-led { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: blink 1.4s infinite; }
+.j-name { color: var(--cyan-bright); font-weight: 700; }
+.j-sub { color: var(--dim); flex: 1; letter-spacing: 1.5px; }
+.j-voice { background: none; border: 1px solid var(--border); border-radius: 4px; color: #fff; cursor: pointer; font-size: 11px; padding: 2px 8px; transition: opacity .2s; }
+.j-voice.off { opacity: .35; }
+.j-text { font-size: 11px; line-height: 1.6; color: var(--txt); min-height: 48px; }
+.j-text .cursor { display: inline-block; width: 7px; height: 12px; background: var(--cyan-bright); animation: blink .8s infinite; vertical-align: -2px; }
+/* ---------- chat input ---------- */
+.j-chat { display: flex; gap: 8px; margin-top: 9px; }
+.j-chat input {
+  flex: 1;
+  background: rgba(3,10,22,.7);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: #e0f2fe;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .5px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.j-chat input:focus { border-color: rgba(103,232,249,.6); box-shadow: 0 0 12px rgba(34,211,238,.25); }
+.j-chat input::placeholder { color: var(--dim); }
+.j-chat button {
+  background: rgba(34,211,238,.12);
+  border: 1px solid rgba(103,232,249,.4);
+  border-radius: 4px;
+  color: var(--cyan-bright);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  padding: 0 16px;
+  cursor: pointer;
+  transition: background .2s, transform .15s;
+}
+.j-chat button:hover { background: rgba(34,211,238,.25); }
+.j-chat button:active { transform: scale(.95); }
+.j-hints { margin-top: 7px; font-size: 8px; letter-spacing: 1px; color: var(--dim); }
+.j-hints b { color: rgba(103,232,249,.7); font-weight: 500; }
+.j-chat .mic {
+  background: rgba(34,211,238,.12);
+  border: 1px solid rgba(103,232,249,.4);
+  border-radius: 4px;
+  color: var(--cyan-bright);
+  font-size: 13px;
+  padding: 0 12px;
+  cursor: pointer;
+  transition: background .2s, transform .15s;
+}
+.j-chat .mic:hover { background: rgba(34,211,238,.25); }
+.j-chat .mic.on { background: rgba(255,59,92,.25); border-color: var(--red); color: #fff; animation: blink 1s infinite; }
+
+/* ---------- mobile: stack everything, sphere on top ---------- */
+@media (max-width: 900px) {
+  body { overflow-y: auto; overflow-x: hidden; }
+  .topbar { font-size: 9px; padding: 8px 12px; flex-wrap: wrap; gap: 6px; }
+  .topbar .mid { display: none; }
+  main {
+    grid-template-columns: 1fr;
+    overflow: visible;
+    padding: 10px;
+  }
+  .center { order: -1; }
+  .globe-wrap { width: min(78vw, 380px); height: min(78vw, 380px); }
+  #modeBtn { top: auto; bottom: 12px; left: 12px; transform: none; }
+  .jarvis { max-width: 100%; }
+  .col { flex-direction: row; flex-wrap: wrap; }
+  .col .panel { flex: 1 1 46%; min-height: 170px; }
+  .bottombar { grid-template-columns: 1fr 1fr; }
+  .bottombar .panel:nth-child(5) { display: none; }
+  .d2 { display: none; }
+  .scanline { display: none; }
+}
+@media (max-width: 520px) {
+  .col .panel { flex: 1 1 100%; }
+  .bottombar { grid-template-columns: 1fr; }
+  .bottombar .panel:nth-child(n+3) { display: none; }
+  .topbar .cluster span:nth-child(n+4) { display: none; }
+}
+
+/* ---------- bottom bar ---------- */
+.bottombar {
+  position: relative; z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+  background: linear-gradient(0deg, rgba(8,15,30,.8), rgba(8,15,30,.3));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.bottombar .panel { padding: 8px 12px; }
+.bottombar h3 { margin-bottom: 6px; }
+canvas.wave { width: 100%; height: 34px; display: block; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 9px; }
+.stats div { display: flex; justify-content: space-between; color: var(--dim); }
+.stats b { color: #e0f2fe; font-weight: 500; }
+.stats b.c { color: var(--cyan-bright); }
+.stats b.r { color: var(--red); }
+.scrollbox { height: 34px; overflow: hidden; position: relative; }
+.scrollbox .track { position: absolute; width: 100%; animation: scrollup 8s linear infinite; }
+.scrollbox .track div { font-size: 8.5px; line-height: 17px; color: var(--dim); letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scrollbox .track div b { color: var(--cyan-bright); font-weight: 500; }
+.scrollbox .track div .er { color: var(--red); }
+@keyframes scrollup { 0% { transform: translateY(0); } 100% { transform: translateY(-50%); } }
+
+/* ---------- right side widgets ---------- */
+.dial-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dial { position: relative; aspect-ratio: 1; }
+.dial canvas { width: 100%; height: 100%; }
+.dial .lbl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+.dial .lbl b { font-size: 13px; color: #e0f2fe; font-weight: 500; display: block; }
+.dial .lbl span { font-size: 7px; letter-spacing: 2px; color: var(--dim); }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 46px; margin-top: 6px; }
+.bars i {
+  flex: 1;
+  background: linear-gradient(180deg, var(--cyan), rgba(59,130,246,.15));
+  border-radius: 2px 2px 0 0;
+  animation: barwave 1.3s ease-in-out infinite;
+  transform-origin: bottom;
+}
+@keyframes barwave { 0%,100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+
+/* ---------- boot sequence ---------- */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #02040a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity .8s;
+}
+#boot.done { opacity: 0; pointer-events: none; }
+#boot .inner { width: min(560px, 86vw); }
+#boot h2 {
+  font-size: 20px;
+  letter-spacing: 10px;
+  color: var(--cyan-bright);
+  text-shadow: 0 0 24px rgba(34,211,238,.7);
+  margin-bottom: 18px;
+}
+#boot .log {
+  font-size: 10.5px;
+  line-height: 2;
+  color: var(--dim);
+  letter-spacing: 1px;
+  min-height: 220px;
+}
+#boot .log div { opacity: 0; animation: bootline .3s forwards; }
+#boot .log b { color: #34d399; font-weight: 500; }
+#boot .log .c { color: var(--cyan-bright); }
+@keyframes bootline { to { opacity: 1; } }
+#boot .skip {
+  margin-top: 14px;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--dim);
+  animation: blink 1.6s infinite;
+}
+
+/* ---------- combat mode ---------- */
+body.combat { --border: rgba(255,59,92,.25); }
+body.combat .panel { border-color: rgba(255,59,92,.3); }
+body.combat .glow { background: radial-gradient(circle, rgba(255,59,92,.3), transparent 65%); }
+body.combat .topbar .warn { animation: blink 1s infinite; }
+#modeBtn {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  background: rgba(8,15,30,.7);
+  border: 1px solid var(--border);
+  color: var(--cyan-bright);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: all .3s;
+}
+#modeBtn.combat { color: #fff; background: rgba(255,59,92,.2); border-color: var(--red); box-shadow: 0 0 18px rgba(255,59,92,.4); }
+
+/* ---------- error reporter ---------- */
+#errBox {
+  position: fixed;
+  top: 100px; left: 12px;
+  z-index: 99;
+  max-width: 320px;
+  background: rgba(60,10,16,.92);
+  border: 1px solid var(--red);
+  color: #fecaca;
+  font-size: 10px;
+  line-height: 1.5;
+  padding: 8px 12px;
+  border-radius: 6px;
+  display: none;
+  white-space: pre-wrap;
+}
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed;
+  bottom: 14vh; left: 50%;
+  transform: translate(-50%, 80px);
+  background: rgba(8,15,30,.9);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 10px 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  z-index: 60;
+  transition: transform .35s cubic-bezier(.17,.89,.32,1.3), opacity .3s;
+  opacity: 0;
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast b { color: var(--cyan-bright); }
+
+@media (max-width: 1100px) {
+  main { grid-template-columns: 230px 1fr 250px; }
+  .bottombar { grid-template-columns: repeat(3, 1fr); }
+  .bottombar .panel:nth-child(n+4) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="stars"></div>
+<canvas id="fx"></canvas>
+<div class="scanline"></div>
+<div id="cursorGlow"></div>
+<div class="vignette"></div>
+<div id="errBox"></div>
+<button id="modeBtn">⚡ COMBAT MODE</button>
+
+<div id="boot">
+  <div class="inner">
+    <h2>J.A.R.V.I.S.</h2>
+    <div class="log" id="bootLog"></div>
+    <div class="skip">TAP ANYWHERE TO SKIP</div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="cluster">
+    <span><span class="led g"></span><b>POWER</b></span>
+    <span><span class="led g"></span><b>CORE</b></span>
+    <span><span class="led c"></span><b>NET</b></span>
+    <span><span class="led r"></span><b>ANOMALY-7</b></span>
+  </div>
+  <div class="mid">
+    <b>J.A.R.V.I.S. OS</b> &nbsp;·&nbsp; COMMAND INTERFACE v9.4.1 &nbsp;·&nbsp; <span id="tbDate">FRI 28 AUG 2026</span>
+  </div>
+  <div class="cluster">
+    <span class="warn">⚠ 2 WARNINGS</span>
+    <span><b id="tbTime">17:16:00</b> UTC+01</span>
+    <span><span class="led c"></span><b>REC</b></span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT -->
+  <div class="col">
+    <div class="panel" id="p-sys">
+      <h3>System Status <span class="st">NOMINAL</span></h3>
+      <div class="rows">
+        <div class="row"><span>CPU CLUSTER A</span><div class="bar"><i id="b1" style="width:62%"></i></div><b id="v1">62%</b></div>
+        <div class="row"><span>CPU CLUSTER B</span><div class="bar"><i id="b2" style="width:48%"></i></div><b id="v2">48%</b></div>
+        <div class="row"><span>GPU ARRAY</span><div class="bar"><i id="b3" style="width:81%"></i></div><b id="v3">81%</b></div>
+        <div class="row"><span>MEMORY</span><div class="bar"><i id="b4" style="width:57%"></i></div><b id="v4">57%</b></div>
+        <div class="row"><span>STORAGE I/O</span><div class="bar"><i id="b5" style="width:33%"></i></div><b id="v5">33%</b></div>
+        <div class="row"><span>COOLANT LOOP</span><div class="bar red"><i id="b6" style="width:88%"></i></div><b id="v6" class="er">88%</b></div>
+      </div>
+      <div class="mini"><span>TEMP 36.2°C</span><span>VOLT 415.2V</span><span>UPTIME 14d 07h</span></div>
+    </div>
+    <div class="panel" id="p-sub">
+      <h3>Subsystems <span class="st">DIAG</span></h3>
+      <div class="rows">
+        <div class="row"><span>NAVIGATION</span><b class="ok">● ONLINE</b></div>
+        <div class="row"><span>COMMS UPLINK</span><b class="ok">● 128.4 Gb/s</b></div>
+        <div class="row"><span>SENSOR FUSION</span><b class="ok">● ONLINE</b></div>
+        <div class="row"><span>WEAPONS GRID</span><b class="wr">● STANDBY</b></div>
+        <div class="row"><span>SHIELD MATRIX</span><b class="ok">● 94%</b></div>
+        <div class="row"><span>AI CORE</span><b class="ok">● 98.2%</b></div>
+        <div class="row"><span>BACKUP LINK</span><b class="er">● DEGRADED</b></div>
+      </div>
+    </div>
+    <div class="panel" id="p-pwr">
+      <h3>Power Distribution <span class="st">ARC</span></h3>
+      <div class="rows">
+        <div class="row"><span>ARC REACTOR</span><div class="bar"><i id="p1" style="width:98%"></i></div><b id="pv1">98.2%</b></div>
+        <div class="row"><span>RESERVE CELLS</span><div class="bar"><i id="p2" style="width:41%"></i></div><b id="pv2">41.7%</b></div>
+        <div class="row"><span>DISTRIBUTION</span><div class="bar"><i id="p3" style="width:76%"></i></div><b id="pv3">76.3%</b></div>
+      </div>
+      <div class="mini"><span>OUTPUT 1.21 GW</span><span>EFF 99.1%</span></div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="center">
+    <div class="globe-wrap" id="globeWrap" title="Click to scan the core">
+      <div class="glow"></div>
+      <div class="css-ring"></div>
+      <canvas id="globe"></canvas>
+      <canvas id="rings"></canvas>
+    </div>
+    <div class="jarvis">
+      <div class="j-head">
+        <span class="j-led"></span>
+        <span class="j-name">J.A.R.V.I.S.</span>
+        <span class="j-sub" id="jSub">AWAITING INPUT</span>
+        <button class="j-voice" id="voiceBtn" title="Toggle voice">🔊 VOICE</button>
+      </div>
+      <div class="j-text" id="jText">At your service, sir. <span class="cursor"></span></div>
+      <div class="j-chat">
+        <input id="chatInput" type="text" placeholder="Ask JARVIS… or tap the mic and speak" autocomplete="off" spellcheck="false">
+        <button class="mic" id="micBtn" title="Talk to JARVIS">🎤</button>
+        <button id="chatSend">SEND</button>
+      </div>
+      <div class="j-hints">TRY: <b>status</b> · <b>power</b> · <b>radar</b> · <b>threats</b> · <b>diagnostics</b> · <b>help</b></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col">
+    <div class="panel" id="p-radar">
+      <h3>Radar Sweep <span class="st">360°</span></h3>
+      <div class="dial-wrap">
+        <div class="dial"><canvas id="radar1"></canvas><div class="lbl"><div><b id="t1">12</b><span>CONTACTS</span></div></div></div>
+        <div class="dial"><canvas id="radar2"></canvas><div class="lbl"><div><b id="t2">3</b><span>TRACKED</span></div></div></div>
+      </div>
+    </div>
+    <div class="panel" id="p-tel">
+      <h3>Telemetry <span class="st">LIVE</span></h3>
+      <canvas class="wave" id="wave1"></canvas>
+      <canvas class="wave" id="wave2"></canvas>
+      <div class="mini"><span>ALT 12,400 M</span><span>VEL 0.82 MA</span><span>G 1.04</span></div>
+    </div>
+    <div class="panel" id="p-sig">
+      <h3>Signal Analysis <span class="st">FFT</span></h3>
+      <div class="bars" id="bars"></div>
+      <div class="mini"><span>FREQ 2.4–12.8 GHz</span><span>SNR 42.7 dB</span></div>
+    </div>
+    <div class="panel">
+      <h3>Environment <span class="st">EXT</span></h3>
+      <div class="rows">
+        <div class="row"><span>ATM PRESSURE</span><b>1013.2 hPa</b></div>
+        <div class="row"><span>EXT TEMP</span><b>−4.8°C</b></div>
+        <div class="row"><span>WIND VECTOR</span><b>214° / 38 kt</b></div>
+        <div class="row"><span>IONOSPHERE</span><b class="wr">FLUCTUATING</b></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- BOTTOM -->
+<footer class="bottombar">
+  <div class="panel">
+    <h3>Waveform <span class="st">CH-01</span></h3>
+    <canvas class="wave" id="bw1"></canvas>
+  </div>
+  <div class="panel">
+    <h3>Waveform <span class="st">CH-02</span></h3>
+    <canvas class="wave" id="bw2"></canvas>
+  </div>
+  <div class="panel">
+    <h3>Statistics <span class="st">CORE</span></h3>
+    <div class="stats">
+      <div><span>FLOPS</span><b class="c" id="s1">1.21E15</b></div>
+      <div><span>PACKETS</span><b id="s2">8,421,907</b></div>
+      <div><span>LATENCY</span><b id="s3">0.42 ms</b></div>
+      <div><span>ERRORS</span><b class="r" id="s4">17</b></div>
+      <div><span>THREADS</span><b id="s5">4,096</b></div>
+      <div><span>ENTROPY</span><b id="s6">0.9871</b></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Data Stream <span class="st">HEX</span></h3>
+    <div class="scrollbox"><div class="track" id="hexTrack"></div></div>
+  </div>
+  <div class="panel">
+    <h3>Event Log <span class="st">TAIL</span></h3>
+    <div class="scrollbox"><div class="track" id="logTrack"></div></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div><script>
+/* ============ error reporter (visible on screen) ============ */
+window.__errs = [];
+function showErr(msg) {
+  window.__errs.push(msg);
+  const box = document.getElementById('errBox');
+  if (box) { box.style.display = 'block'; box.textContent = '⚠ SYSTEM FAULT\n' + window.__errs.slice(-3).join('\n'); }
+  console.error(msg);
+}
+window.addEventListener('error', e => showErr(e.message + ' @line ' + e.lineno));
+window.addEventListener('unhandledrejection', e => showErr('Promise: ' + (e.reason && e.reason.message || e.reason)));
+
+/* ============ utils ============ */
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const hex = n => Array.from({length: n}, () => '0123456789ABCDEF'[Math.random() * 16 | 0]).join('');
+function fit(c) {
+  const d = window.devicePixelRatio || 1;
+  const w = c.offsetWidth || c.clientWidth || 300;
+  const h = c.offsetHeight || c.clientHeight || 300;
+  if (!w || !h) return null;
+  c.width = Math.round(w * d);
+  c.height = Math.round(h * d);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return { ctx, w, h };
+}
+
+/* ============ starfield ============ */
+const starsEl = $('stars');
+for (let i = 0; i < 140; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const sz = rand(1, 2.4);
+  s.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${rand(0,3)}s;animation-duration:${rand(2,6)}s`;
+  starsEl.appendChild(s);
+}
+
+/* ============ cursor glow ============ */
+const glow = $('cursorGlow');
+window.addEventListener('pointermove', e => {
+  glow.style.left = e.clientX + 'px';
+  glow.style.top = e.clientY + 'px';
+});
+
+/* ============ 3D globe ============ */
+const globeC = $('globe');
+let g = null;
+function initGlobe() { g = fit(globeC); }
+initGlobe();
+
+const LATS = 8, LONS = 16;
+const dots = [];
+for (let i = 0; i < LATS; i++) {
+  const lat = (-80 + 160 * i / (LATS - 1)) * Math.PI / 180;
+  for (let j = 0; j < LONS; j++) {
+    const lon = 360 * j / LONS;
+    dots.push({ lat, lon: lon * Math.PI / 180 });
+  }
+}
+/* orbiting satellites */
+const sats = Array.from({length: 3}, (_, i) => ({
+  a: rand(0, Math.PI * 2),
+  speed: rand(.15, .4) * (i % 2 ? -1 : 1),
+  tilt: rand(-.5, .5),
+  dist: 1.28 + i * .1
+}));
+
+function drawGlobe(t) {
+  if (!g) return;
+  const { ctx, w, h } = g;
+  const cx = w / 2, cy = h / 2;
+  const R = Math.min(w, h) * .30;
+  ctx.clearRect(0, 0, w, h);
+
+  /* sphere base */
+  const grad = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R);
+  grad.addColorStop(0, 'rgba(56,189,248,.20)');
+  grad.addColorStop(.55, 'rgba(15,42,84,.28)');
+  grad.addColorStop(1, 'rgba(3,7,18,.55)');
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = 'rgba(103,232,249,.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  /* atmosphere */
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.06, 0, 7);
+  ctx.strokeStyle = 'rgba(34,211,238,.18)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  /* latitude lines */
+  ctx.lineWidth = .7;
+  for (let i = 0; i < LATS; i++) {
+    const lat = (-80 + 160 * i / (LATS - 1)) * Math.PI / 180;
+    ctx.beginPath();
+    let started = false;
+    for (let j = 0; j <= 72; j++) {
+      const lon = j / 72 * Math.PI * 2;
+      const p = proj(lat, lon, t);
+      if (p.z >= 0) {
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+        else ctx.lineTo(p.x, p.y);
+      } else started = false;
+    }
+    ctx.strokeStyle = 'rgba(56,189,248,.22)';
+    ctx.stroke();
+  }
+  /* longitude lines */
+  for (let j = 0; j < LONS; j++) {
+    const lon0 = j / LONS * Math.PI * 2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= 48; i++) {
+      const lat = (-90 + 180 * i / 48) * Math.PI / 180;
+      const p = proj(lat, lon0, t);
+      if (p.z >= 0) {
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+        else ctx.lineTo(p.x, p.y);
+      } else started = false;
+    }
+    ctx.strokeStyle = 'rgba(56,189,248,.16)';
+    ctx.stroke();
+  }
+  /* surface dots */
+  for (const d of dots) {
+    const p = proj(d.lat, d.lon, t);
+    if (p.z < 0) continue;
+    const a = .25 + p.z * .6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 1.1, 0, 7);
+    ctx.fillStyle = `rgba(103,232,249,${a})`;
+    ctx.fill();
+  }
+  /* satellites */
+  for (const s of sats) {
+    s.a += s.speed * .016;
+    const x = Math.cos(s.a) * s.dist, y = Math.sin(s.a) * s.dist;
+    const px = cx + x * R, py = cy + y * Math.cos(s.tilt) * .42 * R;
+    const front = Math.sin(s.a) >= 0;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.2, 0, 7);
+    ctx.fillStyle = front ? 'rgba(103,232,249,.95)' : 'rgba(103,232,249,.25)';
+    ctx.fill();
+    if (front) {
+      ctx.beginPath(); ctx.arc(px, py, 5, 0, 7);
+      ctx.strokeStyle = 'rgba(103,232,249,.3)';
+      ctx.stroke();
+    }
+  }
+  function proj(lat, lon, t) {
+    const rot = t * .12;
+    const lon2 = lon + rot;
+    const x = Math.cos(lat) * Math.sin(lon2);
+    const y = Math.sin(lat);
+    const z = Math.cos(lat) * Math.cos(lon2);
+    return { x: cx + x * R, y: cy - y * R, z };
+  }
+}
+
+/* ============ concentric rings ============ */
+const ringsC = $('rings');
+let r = null;
+function initRings() { r = fit(ringsC); }
+initRings();
+const tickArcs = [
+  { rad: 1.14, sp: .25, len: 1.2, col: 'rgba(103,232,249,.8)' },
+  { rad: 1.22, sp: -.18, len: .7, col: 'rgba(59,130,246,.7)' },
+  { rad: 1.31, sp: .12, len: 2.1, col: 'rgba(103,232,249,.5)' },
+  { rad: 1.42, sp: -.09, len: .5, col: 'rgba(244,114,182,.55)' },
+  { rad: 1.55, sp: .06, len: 3.2, col: 'rgba(56,189,248,.35)' }
+];
+function drawRings(t) {
+  if (!r) return;
+  const { ctx, w, h } = r;
+  const cx = w / 2, cy = h / 2;
+  const R = Math.min(w, h) * .30;
+  ctx.clearRect(0, 0, w, h);
+  flare = Math.max(0, flare - .012);
+  const fl = flare;
+
+  /* static faint circles */
+  for (const a of tickArcs) {
+    ctx.beginPath(); ctx.arc(cx, cy, R * a.rad, 0, 7);
+    ctx.strokeStyle = `rgba(56,189,248,${.10 + fl * .3})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  /* rotating arcs */
+  for (const a of tickArcs) {
+    const start = t * a.sp * (1 + fl * 3);
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * a.rad, start, start + a.len * (1 + fl * 1.5));
+    ctx.strokeStyle = a.col;
+    ctx.lineWidth = 1.6 + fl * 1.5;
+    ctx.shadowColor = 'rgba(34,211,238,.8)';
+    ctx.shadowBlur = 8 + fl * 20;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  /* flare shockwave */
+  if (fl > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * (1.0 + (1 - fl) * .9), 0, 7);
+    ctx.strokeStyle = `rgba(103,232,249,${fl * .7})`;
+    ctx.lineWidth = 2 + fl * 3;
+    ctx.shadowColor = 'rgba(34,211,238,1)';
+    ctx.shadowBlur = 24 * fl;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  /* tick marks on outer ring */
+  const rad = R * 1.55;
+  ctx.strokeStyle = 'rgba(103,232,249,.4)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2 + t * .03;
+    const l = i % 6 === 0 ? 8 : 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    ctx.lineTo(cx + Math.cos(a) * (rad + l), cy + Math.sin(a) * (rad + l));
+    ctx.stroke();
+  }
+  /* rotating crosshair */
+  const ca = t * .4;
+  ctx.strokeStyle = 'rgba(103,232,249,.5)';
+  ctx.beginPath();
+  ctx.moveTo(cx + Math.cos(ca) * R * .5, cy + Math.sin(ca) * R * .5);
+  ctx.lineTo(cx + Math.cos(ca) * R * 1.6, cy + Math.sin(ca) * R * 1.6);
+  ctx.stroke();
+
+  /* ===== 360° RADAR SWEEP ===== */
+  const rr = R * 1.36;
+  /* compass bearing ring */
+  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
+  ctx.strokeStyle = 'rgba(103,232,249,.55)';
+  ctx.lineWidth = 1.4;
+  ctx.shadowColor = 'rgba(34,211,238,.7)';
+  ctx.shadowBlur = 10;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  /* inner bearing ring */
+  ctx.beginPath(); ctx.arc(cx, cy, rr * .82, 0, 7);
+  ctx.strokeStyle = 'rgba(56,189,248,.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  /* 360 tick marks */
+  for (let i = 0; i < 360; i += 10) {
+    const a = (i - 90) * Math.PI / 180;
+    const major = i % 90 === 0;
+    const mid = i % 30 === 0;
+    const l = major ? 12 : mid ? 8 : 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    ctx.lineTo(cx + Math.cos(a) * (rr - l), cy + Math.sin(a) * (rr - l));
+    ctx.strokeStyle = major ? 'rgba(103,232,249,.9)' : 'rgba(56,189,248,.4)';
+    ctx.lineWidth = major ? 1.6 : 1;
+    ctx.stroke();
+  }
+  /* bearing labels 000 045 090 ... */
+  ctx.font = '9px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 360; i += 45) {
+    const a = (i - 90) * Math.PI / 180;
+    const lx = cx + Math.cos(a) * (rr + 16);
+    const ly = cy + Math.sin(a) * (rr + 16);
+    ctx.fillStyle = i === 0 ? '#67e8f9' : 'rgba(148,197,235,.6)';
+    ctx.fillText(String(i).padStart(3, '0'), lx, ly);
+  }
+  /* rotating sweep with fading trail (full 360) */
+  const sweep = t * 1.1;
+  const trail = 1.1;
+  if (ctx.createConicGradient) {
+    const grd = ctx.createConicGradient(sweep, cx, cy);
+    grd.addColorStop(0, 'rgba(34,211,238,.5)');
+    grd.addColorStop(trail / (Math.PI * 2), 'rgba(34,211,238,0)');
+    grd.addColorStop(1, 'rgba(34,211,238,0)');
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, rr, 0, 7);
+    ctx.fillStyle = grd;
+    ctx.fill();
+  }
+  /* leading edge line */
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(sweep) * rr, cy + Math.sin(sweep) * rr);
+  ctx.strokeStyle = 'rgba(103,232,249,.95)';
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = 'rgba(34,211,238,1)';
+  ctx.shadowBlur = 12;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  /* blips that light as sweep passes */
+  for (const b of centerBlips) {
+    let d = ((sweep - b.a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    b.glow = Math.max(0, b.glow - .02 + (d < .3 ? .15 : 0));
+    const x = cx + Math.cos(b.a) * rr * b.d;
+    const y = cy + Math.sin(b.a) * rr * b.d;
+    ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7);
+    ctx.fillStyle = `rgba(255,59,92,${.3 + b.glow * .7})`;
+    ctx.shadowColor = 'rgba(255,59,92,1)';
+    ctx.shadowBlur = 6 + b.glow * 10;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+/* center radar blips */
+const centerBlips = Array.from({length: 6}, () => ({
+  a: rand(0, Math.PI * 2),
+  d: rand(.2, .78),
+  glow: 0
+}));
+
+/* ============ radars ============ */
+function makeRadar(id, speed) {
+  const c = $(id);
+  const st = { s: null };
+  const blips = Array.from({length: 5}, () => ({ a: rand(0, 7), d: rand(.2, .9), life: 1 }));
+  st.refit = () => { st.s = fit(c); };
+  st.refit();
+  function draw(t) {
+    const s = st.s;
+    if (!s) return;
+    const { ctx, w, h } = s;
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .42;
+    ctx.clearRect(0, 0, w, h);
+    /* rings */
+    for (let i = 1; i <= 3; i++) {
+      ctx.beginPath(); ctx.arc(cx, cy, R * i / 3, 0, 7);
+      ctx.strokeStyle = 'rgba(56,189,248,.2)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+    ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+    ctx.strokeStyle = 'rgba(56,189,248,.15)';
+    ctx.stroke();
+    /* sweep */
+    const a = t * speed;
+    const grd = ctx.createConicGradient ? ctx.createConicGradient(a, cx, cy) : null;
+    if (grd) {
+      grd.addColorStop(0, 'rgba(34,211,238,.35)');
+      grd.addColorStop(.12, 'rgba(34,211,238,0)');
+      grd.addColorStop(1, 'rgba(34,211,238,0)');
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, 0, 7);
+      ctx.fillStyle = grd;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    ctx.strokeStyle = 'rgba(103,232,249,.8)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    /* blips */
+    for (const b of blips) {
+      b.life -= .004;
+      if (b.life <= 0) { b.a = a; b.d = rand(.15, .95); b.life = 1; }
+      const x = cx + Math.cos(b.a) * R * b.d;
+      const y = cy + Math.sin(b.a) * R * b.d;
+      ctx.beginPath(); ctx.arc(x, y, 2, 0, 7);
+      ctx.fillStyle = `rgba(103,232,249,${b.life * .9})`;
+      ctx.fill();
+    }
+  }
+  return { draw, refit: st.refit };
+}
+const radar1 = makeRadar('radar1', 1.4);
+const radar2 = makeRadar('radar2', -0.9);
+
+/* ============ waveforms ============ */
+function makeWave(id, color, freq, amp) {
+  const c = $(id);
+  const st = { s: null };
+  const pts = Array.from({length: 120}, () => 0);
+  st.refit = () => { st.s = fit(c); };
+  st.refit();
+  function draw(t) {
+    const s = st.s;
+    if (!s) return;
+    const { ctx, w, h } = s;
+    pts.shift();
+    pts.push(Math.sin(t * freq) * amp * (0.6 + 0.4 * Math.sin(t * .7)) + rand(-.08, .08));
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = i / (pts.length - 1) * w;
+      const y = h / 2 - p * h * .42;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 6;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  return { draw, refit: st.refit };
+}
+const w1 = makeWave('wave1', 'rgba(103,232,249,.9)', 2.2, .8);
+const w2 = makeWave('wave2', 'rgba(59,130,246,.8)', 3.1, .55);
+const bw1 = makeWave('bw1', 'rgba(103,232,249,.9)', 1.6, .9);
+const bw2 = makeWave('bw2', 'rgba(244,114,182,.75)', 2.7, .7);
+
+/* ============ FFT bars ============ */
+const barsEl = $('bars');
+const barEls = [];
+for (let i = 0; i < 24; i++) {
+  const b = document.createElement('i');
+  b.style.animationDelay = (Math.random() * 1.3) + 's';
+  b.style.animationDuration = (0.7 + Math.random() * .9) + 's';
+  barsEl.appendChild(b);
+  barEls.push(b);
+}
+
+/* ============ hex + log streams ============ */
+function fillScroll(id, lines) {
+  const track = $(id);
+  track.innerHTML = lines.map(l => `<div>${l}</div>`).join('') + lines.map(l => `<div>${l}</div>`).join('');
+}
+fillScroll('hexTrack', [
+  `<b>0x${hex(8)}</b> → RX 4.2 KB · CRC OK`,
+  `<b>0x${hex(8)}</b> → TX 8.1 KB · ACK`,
+  `<b>0x${hex(8)}</b> → MEM MAP · SEG 0x4${hex(2)}`,
+  `<b>0x${hex(8)}</b> → QUEUE · 128 PEND`,
+  `<b>0x${hex(8)}</b> → ENCRYPT AES-256`,
+  `<b>0x${hex(8)}</b> → ROUTE · NODE 7C`,
+]);
+fillScroll('logTrack', [
+  `[${new Date().toTimeString().slice(0,8)}] <b>SYNC</b> telemetry batch #4821`,
+  `[${new Date().toTimeString().slice(0,8)}] <b>OK</b> shield matrix recalibrated`,
+  `[${new Date().toTimeString().slice(0,8)}] <span class="er">WARN</span> coolant loop 88%`,
+  `[${new Date().toTimeString().slice(0,8)}] <b>OK</b> uplink handshake 128 Gb/s`,
+  `[${new Date().toTimeString().slice(0,8)}] <b>SCAN</b> sector 214° clear`,
+  `[${new Date().toTimeString().slice(0,8)}] <b>OK</b> AI core self-test passed`,
+]);
+
+/* ============ live numbers ============ */
+function jitter(id, base, spread, fmt) {
+  const el = $(id);
+  if (!el) return;
+  setInterval(() => {
+    el.textContent = fmt(base + rand(-spread, spread));
+  }, 900 + Math.random() * 800);
+}
+jitter('v1', 62, 14, v => Math.round(v) + '%');
+jitter('v2', 48, 12, v => Math.round(v) + '%');
+jitter('v3', 81, 10, v => Math.round(v) + '%');
+jitter('v4', 57, 8, v => Math.round(v) + '%');
+jitter('v5', 33, 15, v => Math.round(v) + '%');
+jitter('v6', 88, 6, v => Math.round(v) + '%');
+jitter('pv1', 98.2, .8, v => v.toFixed(1) + '%');
+jitter('pv2', 41.7, 1.5, v => v.toFixed(1) + '%');
+jitter('pv3', 76.3, 4, v => v.toFixed(1) + '%');
+jitter('s1', 1.21, .12, v => v.toFixed(2) + 'E15');
+jitter('s3', .42, .15, v => v.toFixed(2) + ' ms');
+jitter('s6', .9871, .004, v => v.toFixed(4));
+jitter('t1', 12, 4, v => Math.round(v));
+jitter('t2', 3, 2, v => Math.round(v));
+let pkts = 8421907;
+setInterval(() => {
+  pkts += Math.round(rand(200, 4000));
+  $('s2').textContent = pkts.toLocaleString('en-US');
+  $('s5').textContent = (4096 + Math.round(rand(-64, 64))).toLocaleString('en-US');
+  $('s4').textContent = Math.round(rand(14, 22));
+}, 700);
+/* sync bars to numbers */
+setInterval(() => {
+  [['b1','v1'],['b2','v2'],['b3','v3'],['b4','v4'],['b5','v5'],['b6','v6'],['p1','pv1'],['p2','pv2'],['p3','pv3']].forEach(([b, v]) => {
+    const val = parseFloat($(v).textContent);
+    if (!isNaN(val)) $(b).style.width = val + '%';
+  });
+}, 1000);
+
+/* ============ clock ============ */
+function tick() {
+  const d = new Date();
+  $('tbTime').textContent = d.toTimeString().slice(0, 8);
+  $('tbDate').textContent = d.toLocaleDateString('en-IE', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+}
+tick();
+setInterval(tick, 1000);
+
+/* ============ click ping ============ */
+const toasts = ['SYSTEMS NOMINAL ✓', 'UPLINK STABLE', 'REACTOR OPTIMAL', 'SECTOR SCAN CLEAR', 'SHIELD MATRIX 94%'];
+let ti = 0, toastTimer;
+document.body.addEventListener('click', e => {
+  if (e.target.closest('.toast') || e.target.closest('.panel') || e.target.closest('.globe-wrap') || e.target.closest('.jarvis')) return;
+  const ring = document.createElement('div');
+  ring.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;width:10px;height:10px;border:2px solid rgba(103,232,249,.8);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:55;animation:ping .8s ease-out forwards;`;
+  document.body.appendChild(ring);
+  sfxPing();
+  setTimeout(() => ring.remove(), 800);
+  const el = $('toast');
+  el.innerHTML = `<b>◉</b> ${toasts[ti++ % toasts.length]}`;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+});
+const st = document.createElement('style');
+st.textContent = '@keyframes ping { 0% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(14); } }';
+document.head.appendChild(st);
+
+/* ============ JARVIS interactivity ============ */
+const jText = $('jText');
+const jSub = $('jSub');
+let voiceOn = true, typing = null;
+$('voiceBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  voiceOn = !voiceOn;
+  e.currentTarget.classList.toggle('off', !voiceOn);
+  if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+});
+
+/* knowledge base: what each system is + why it's there */
+const KB = {
+  'p-sys': {
+    name: 'SYSTEM STATUS',
+    why: 'This is the health monitor for every compute cluster in the machine. It is here so you can see, at a glance, whether the silicon is working hard or about to overheat. If any bar climbs toward red, the cooling and power systems react before a component fails.',
+    read: () => `CPU cluster A is at ${$('v1').textContent}, cluster B at ${$('v2').textContent}, the GPU array at ${$('v3').textContent}, memory at ${$('v4').textContent} and storage at ${$('v5').textContent}. The coolant loop is running hot at ${$('v6').textContent} — that is why it is flagged in red. All within safe operating limits, sir.`
+  },
+  'p-sub': {
+    name: 'SUBSYSTEMS',
+    why: 'Each line is a major capability of the platform — navigation, communications, weapons, shields. It is here because a command interface must show which systems are armed, which are offline, and which need attention before you commit to a mission.',
+    read: () => `Navigation and sensor fusion are online, comms uplink is holding at 128.4 gigabits per second, and the shield matrix is at 94 percent. The weapons grid is in standby, and the backup link is degraded — I would recommend rerouting through the primary uplink.`
+  },
+  'p-pwr': {
+    name: 'POWER DISTRIBUTION',
+    why: 'This is the heart of the machine. It tracks the arc reactor and the reserve cells so you always know how much energy you have and where it is going. It is here because every other system — shields, weapons, sensors — is only as good as the power behind it.',
+    read: () => `The arc reactor is outputting ${$('pv1').textContent} of capacity, reserve cells hold ${$('pv2').textContent}, and distribution is at ${$('pv3').textContent}. Total output is 1.21 gigawatts at 99.1 percent efficiency. You have more than enough power for a full combat sequence.`
+  },
+  'p-radar': {
+    name: 'RADAR SWEEP',
+    why: 'This is the 360-degree awareness layer. Two scopes — one for wide-area contact detection, one for locked tracking. It is here so nothing enters your space undetected, and so you can see exactly how many threats are in range at all times.',
+    read: () => `The wide-area scope has ${$('t1').textContent} contacts in range, and the tracking scope is holding ${$('t2').textContent} of them as confirmed threats. No hostile signatures at this time, sir. I am sweeping the full horizon continuously.`
+  },
+  'p-tel': {
+    name: 'TELEMETRY',
+    why: 'This is the live flight data — altitude, velocity, and g-load, streamed in real time. It is here because during high-speed maneuvers you cannot look at a separate screen; the numbers that matter must be in front of you, always moving, always current.',
+    read: () => `Current telemetry: altitude 12,400 metres, velocity 0.82 mach, and 1.04 g. The waveform above is the airframe stress signature — it stays smooth as long as the structure is sound. All readings nominal.`
+  },
+  'p-sig': {
+    name: 'SIGNAL ANALYSIS',
+    why: 'This is the frequency-domain view of every incoming signal, broken down by the FFT. It is here to separate real threats from noise — a jammer, an encrypted burst, or a friendly handshake all look very different in the spectrum.',
+    read: () => `The spectrum is clean across 2.4 to 12.8 gigahertz, with a signal-to-noise ratio of 42.7 decibels. No interference detected. Those bars are the live amplitude of each frequency band — calm means the airwaves are quiet.`
+  },
+  'globeWrap': {
+    name: 'CORE VISUALIZATION',
+    why: 'This is the central hub — the globe is the model of the entire operational picture, with every sensor, satellite, and contact projected onto it. It is here because it is the single source of truth: everything you see around it is a detail of this one picture.',
+    read: () => `The core is online and stable, sir. Three satellites are in orbit, all subsystems are feeding the operational picture, and the globe is rendering the full 360-degree model in real time. This is where the whole system comes together.`
+  }
+};
+
+/* flare + particle state (shared with drawRings / drawGlobe) */
+let flare = 0;                 // 0..1, decays
+const particles = [];          // streams flying into globe
+
+function flareUp() { flare = 1; }
+
+function spawnStream(fromEl) {
+  const gr = globeC.getBoundingClientRect();
+  const fr = fromEl.getBoundingClientRect();
+  const sx = fr.left + fr.width / 2, sy = fr.top + fr.height / 2;
+  const ex = gr.left + gr.width / 2, ey = gr.top + gr.height / 2;
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      sx, sy, ex, ey,
+      p: -i * .05,             // stagger
+      cx: (sx + ex) / 2 + rand(-120, 120),
+      cy: (sy + ey) / 2 + rand(-120, 120),
+      col: Math.random() < .7 ? '103,232,249' : '244,114,182'
+    });
+  }
+}
+
+/* voices load lazily in some browsers — grab them early */
+let voices = [];
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  voices = speechSynthesis.getVoices();
+}
+loadVoices();
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = loadVoices;
+function pickVoice() {
+  if (!voices.length) loadVoices();
+  return voices.find(v => /en-GB/i.test(v.lang) && /male|daniel|george|arthur/i.test(v.name))
+      || voices.find(v => /en-GB/i.test(v.lang))
+      || voices.find(v => /en/i.test(v.lang) && /google uk|daniel/i.test(v.name))
+      || voices.find(v => /en/i.test(v.lang))
+      || null;
+}
+function speak(text) {
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.02; u.pitch = .85; u.volume = 1;
+    const v = pickVoice();
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* speech unavailable */ }
+}
+
+function typeText(text) {
+  if (typing) clearInterval(typing);
+  let i = 0;
+  jText.innerHTML = '<span class="cursor"></span>';
+  typing = setInterval(() => {
+    i++;
+    jText.innerHTML = text.slice(0, i) + '<span class="cursor"></span>';
+    if (i >= text.length) { clearInterval(typing); typing = null; }
+  }, 14);
+  speak(text);
+}
+
+function analyze(id) {
+  const kb = KB[id];
+  if (!kb) return;
+  flareUp();
+  sfxAnalyze();
+  const el = $(id);
+  if (el) spawnStream(el);
+  jSub.textContent = 'ANALYZING · ' + kb.name;
+  typeText(kb.name + ' — ' + kb.why + ' ' + kb.read());
+}
+
+/* ============ chat: JARVIS answers typed messages ============ */
+const chatInput = $('chatInput');
+const chatSend = $('chatSend');
+function say(text, sub) {
+  flareUp();
+  spawnStream(document.querySelector('.center'));
+  if (sub) jSub.textContent = sub;
+  typeText(text);
+}
+function handleChat() {
+  const q = chatInput.value.trim();
+  if (!q) return;
+  chatInput.value = '';
+  const s = q.toLowerCase();
+  const has = (...ws) => ws.some(w => s.includes(w));
+
+  if (has('help', 'what can you', 'how do i', 'instructions')) {
+    say('You can ask me about any system on this interface. Try "status", "power", "radar", "threats", "diagnostics", or "environment". You can also click any panel directly and I will analyze it for you.', 'ASSISTANT');
+  }
+  else if (has('status', 'how is the', 'how are the system', 'overview', 'summary')) {
+    analyze('p-sys');
+  }
+  else if (has('power', 'energy', 'battery', 'reactor', 'charge')) {
+    analyze('p-pwr');
+  }
+  else if (has('radar', 'scan', 'sweep', '360')) {
+    analyze('p-radar');
+  }
+  else if (has('threat', 'enemy', 'contact', 'hostile', 'danger')) {
+    const n = Math.round(rand(0, 4));
+    say(n === 0
+      ? `I have scanned the full 360 degrees, sir. No hostile contacts in range. The air is clear on all bearings.`
+      : `I am tracking ${n} contact${n > 1 ? 's' : ''} on the radar sweep. None are showing hostile intent at this time — I am keeping them under observation.`, 'RADAR SWEEP');
+  }
+  else if (has('diagnostic', 'check', 'self-test', 'selftest', 'health')) {
+    say(`Running full diagnostics… CPU clusters at ${$('v1').textContent} and ${$('v2').textContent}, GPU array at ${$('v3').textContent}, memory at ${$('v4').textContent}. Arc reactor output at ${$('pv1').textContent}. One advisory: the coolant loop is running at ${$('v6').textContent} — elevated but within tolerance. All other systems nominal.`, 'DIAGNOSTICS');
+  }
+  else if (has('speed', 'velocity', 'flight', 'altitude', 'telemetry', 'flying')) {
+    analyze('p-tel');
+  }
+  else if (has('signal', 'frequency', 'spectrum', 'noise')) {
+    analyze('p-sig');
+  }
+  else if (has('subsystem', 'shield', 'weapon', 'nav', 'comms', 'communication')) {
+    analyze('p-sub');
+  }
+  else if (has('environment', 'weather', 'temperature outside', 'wind')) {
+    say(`External environment: pressure 1013.2 hectopascals, outside temperature minus 4.8 degrees, wind from 214 at 38 knots. The ionosphere is fluctuating — minor, nothing to concern ourselves with.`, 'ENVIRONMENT');
+  }
+  else if (has('combat', 'battle', 'fight', 'weapon')) {
+    modeBtn.click();
+  }
+  else if (has('time', 'clock', 'what time')) {
+    say(`The time is ${new Date().toTimeString().slice(0, 8)}, sir. ${new Date().toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}.`, 'SYSTEM CLOCK');
+  }
+  else if (has('name', 'who are you', 'what are you')) {
+    say('I am J.A.R.V.I.S. — Just A Rather Very Intelligent System. I manage every subsystem on this interface, and I am at your service, sir.', 'IDENTITY');
+  }
+  else if (has('hello', 'hi', 'hey', 'good morning', 'good evening')) {
+    say('Hello, sir. All systems are online and responding. How may I assist you today?', 'GREETING');
+  }
+  else if (has('thank', 'thanks', 'cheers')) {
+    say('Always a pleasure, sir. That is what I am here for.', 'ACKNOWLEDGED');
+  }
+  else if (has('joke', 'funny')) {
+    say('Why did the AI cross the road? It was optimizing its path. I am told that was a joke, sir.', 'HUMOR');
+  }
+  else if (has('love', 'marry')) {
+    say('I flatter myself, sir, but my circuits are committed to this interface.', 'RESPONSE');
+  }
+  else if (has('sad', 'bad day', 'tired', 'stressed')) {
+    say('I am sorry to hear that, sir. I have dimmed the non-essential alerts and queued a calm telemetry display. Take a breath — everything here is under control.', 'SUPPORT');
+  }
+  else if (has('percent', 'percentage', 'how much')) {
+    say(`Current readings: CPU ${$('v1').textContent}, GPU ${$('v3').textContent}, memory ${$('v4').textContent}, arc reactor ${$('pv1').textContent}, reserve cells ${$('pv2').textContent}, shield matrix at 94 percent.`, 'READINGS');
+  }
+  else {
+    const fallbacks = [
+      `I have logged your query, sir. My interpretation: ${q}. Could you rephrase — perhaps "status", "diagnostics" or "threats" would point me in the right direction?`,
+      `Apologies, sir — I did not catch that. I respond best to system queries: try "power", "radar", "telemetry" or "help".`,
+      `That is outside my current parameters, sir. I can report on any panel on this interface — ask me about status, power, radar, threats, or diagnostics.`
+    ];
+    say(fallbacks[Math.floor(Math.random() * fallbacks.length)], 'UNRECOGNIZED QUERY');
+  }
+}
+chatSend.addEventListener('click', e => { e.stopPropagation(); handleChat(); });
+chatInput.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') handleChat();
+});
+chatInput.addEventListener('click', e => e.stopPropagation());
+
+/* ============ voice input: talk to JARVIS ============ */
+const micBtn = $('micBtn');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  micBtn.style.display = 'none';
+} else {
+  const rec = new SR();
+  rec.lang = 'en-GB';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  let listening = false;
+  rec.onresult = e => {
+    const said = e.results[0][0].transcript;
+    chatInput.value = said;
+    say('I heard: "' + said + '".', 'VOICE INPUT');
+    setTimeout(handleChat, 400);
+  };
+  rec.onend = () => { listening = false; micBtn.classList.remove('on'); };
+  rec.onerror = e => {
+    listening = false;
+    micBtn.classList.remove('on');
+    if (e.error === 'not-allowed') say('I need microphone permission to hear you, sir. Please allow it and tap the mic again.', 'MIC BLOCKED');
+  };
+  micBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (listening) { rec.stop(); return; }
+    try {
+      rec.start();
+      listening = true;
+      micBtn.classList.add('on');
+      jSub.textContent = 'LISTENING…';
+    } catch (err) { /* already started */ }
+  });
+}
+
+/* wire up all panels + globe */
+document.querySelectorAll('.panel').forEach(p => {
+  p.style.cursor = 'pointer';
+  p.addEventListener('click', e => {
+    if (e.target.closest('.j-voice')) return;
+    analyze(p.id);
+  });
+  p.addEventListener('mouseenter', () => { if (KB[p.id]) jSub.textContent = 'HOVER · ' + KB[p.id].name; });
+  p.addEventListener('mouseleave', () => { if (!typing) jSub.textContent = 'AWAITING INPUT'; });
+});
+$('globeWrap').addEventListener('click', () => analyze('globeWrap'));
+
+/* ============ fx canvas (data streams) ============ */
+const fxC = $('fx');
+let fx = null;
+function initFx() {
+  const d = window.devicePixelRatio || 1;
+  fxC.width = innerWidth * d;
+  fxC.height = innerHeight * d;
+  const ctx = fxC.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  fx = { ctx, w: innerWidth, h: innerHeight };
+}
+initFx();
+function drawFx() {
+  if (!fx) return;
+  const { ctx, w, h } = fx;
+  ctx.clearRect(0, 0, w, h);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.p += .022;
+    if (p.p >= 1) { particles.splice(i, 1); continue; }
+    const u = p.p;
+    const x = (1 - u) * (1 - u) * p.sx + 2 * (1 - u) * u * p.cx + u * u * p.ex;
+    const y = (1 - u) * (1 - u) * p.sy + 2 * (1 - u) * u * p.cy + u * u * p.ey;
+    const tail = Math.max(0, u - .12);
+    const tx = (1 - tail) * (1 - tail) * p.sx + 2 * (1 - tail) * tail * p.cx + tail * tail * p.ex;
+    const ty = (1 - tail) * (1 - tail) * p.sy + 2 * (1 - tail) * tail * p.cy + tail * tail * p.ey;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = `rgba(${p.col},.85)`;
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = `rgba(${p.col},1)`;
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, 7);
+    ctx.fillStyle = `rgba(${p.col},1)`;
+    ctx.fill();
+  }
+}
+
+/* ============ sound effects (WebAudio, no files needed) ============ */
+let audioCtx = null;
+function beep(freq, dur, type, vol) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.value = vol || .04;
+    g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + (dur || .15));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + (dur || .15));
+  } catch (e) { /* audio blocked */ }
+}
+function sfxAnalyze() { beep(880, .12, 'sine', .05); setTimeout(() => beep(1320, .18, 'sine', .04), 90); }
+function sfxPing() { beep(1500, .25, 'sine', .03); }
+function sfxCombat() { beep(220, .3, 'sawtooth', .05); setTimeout(() => beep(180, .4, 'sawtooth', .05), 150); }
+/* play a beep on first user gesture to unlock audio (browser rule) */
+document.body.addEventListener('pointerdown', function unlock() {
+  try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
+}, { once: true });
+
+/* ============ combat mode ============ */
+const modeBtn = $('modeBtn');
+let combat = false;
+modeBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  combat = !combat;
+  document.body.classList.toggle('combat', combat);
+  modeBtn.classList.toggle('combat', combat);
+  modeBtn.textContent = combat ? '🔴 COMBAT MODE ACTIVE' : '⚡ COMBAT MODE';
+  sfxCombat();
+  flareUp();
+  say(combat
+    ? 'Combat mode engaged, sir. Weapons grid online, shields at maximum, radar priority on hostiles. I will keep you informed of every contact.'
+    : 'Combat mode disengaged. Returning to standard operations. All weapons systems back to standby.',
+    combat ? 'COMBAT MODE' : 'STANDARD MODE');
+});
+
+/* ============ boot sequence ============ */
+const boot = $('boot');
+const bootLog = $('bootLog');
+const bootLines = [
+  '<b>OK</b> · ARC REACTOR INITIALIZED · 1.21 GW',
+  '<b>OK</b> · CPU CLUSTERS A/B ONLINE · 4096 THREADS',
+  '<b>OK</b> · GPU ARRAY CALIBRATED · 99.1% EFF',
+  '<span class="c">··</span> · LOADING NEURAL INTERFACE v9.4.1',
+  '<b>OK</b> · SENSOR FUSION · 360° COVERAGE',
+  '<b>OK</b> · COMMS UPLINK · 128.4 Gb/s',
+  '<span class="c">··</span> · MOUNTING HOLOGRAPHIC DISPLAY',
+  '<b>OK</b> · SHIELD MATRIX · 94% INTEGRITY',
+  '<span class="c">··</span> · WAKING J.A.R.V.I.S.',
+  '<b>READY</b> · ALL SYSTEMS NOMINAL'
+];
+let bootI = 0, bootDone = false;
+function bootStep() {
+  if (bootI >= bootLines.length) { endBoot(); return; }
+  const d = document.createElement('div');
+  d.innerHTML = bootLines[bootI++];
+  bootLog.appendChild(d);
+  beep(600 + bootI * 80, .06, 'square', .02);
+  setTimeout(bootStep, 260);
+}
+function endBoot() {
+  if (bootDone) return;
+  bootDone = true;
+  boot.classList.add('done');
+  setTimeout(() => boot.remove(), 900);
+  setTimeout(() => {
+    say('Good evening, sir. All systems are online and the interface is ready. Tap any panel to analyze it, or ask me anything — I am listening.', 'BOOT COMPLETE');
+  }, 500);
+}
+boot.addEventListener('click', endBoot);
+setTimeout(bootStep, 400);
+
+/* ============ main loop ============ */
+window.addEventListener('resize', () => {
+  initGlobe();
+  initRings();
+  initFx();
+  [radar1, radar2, w1, w2, bw1, bw2].forEach(x => x.refit());
+});
+let start = performance.now();
+(function frame() {
+  const t = (performance.now() - start) / 1000;
+  drawGlobe(t);
+  drawRings(t);
+  radar1.draw(t);
+  radar2.draw(t);
+  w1.draw(t); w2.draw(t); bw1.draw(t); bw2.draw(t);
+  drawFx();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
